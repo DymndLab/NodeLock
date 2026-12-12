@@ -2,6 +2,13 @@
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework><OutputType>Exe</OutputType><ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable>
     <LoaderDir Condition="'$(LoaderDir)'==''">$(MSBuildThisFileDirectory)../../../.tools/starmap-0.5.4/release</LoaderDir>
+    <GameDir Condition="'$(GameDir)'==''">G:/Program Files/Ahwoo/Games/Kitten Space Agency</GameDir>
   </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="$(GameDir)/KSA.dll" Private="false" />
+    <Reference Include="$(GameDir)/BepuUtilities.dll" Private="false" />
+    <Reference Include="$(GameDir)/Brutal.*.dll" Private="false" />
+    <Reference Include="$(GameDir)/Planet.Render.Core.dll" Private="false" />
+  </ItemGroup>
   <ItemGroup><ProjectReference Include="../../src/NodeLock.Core/NodeLock.Core.csproj"/><Reference Include="0Harmony"><HintPath>$(LoaderDir)/0Harmony.dll</HintPath></Reference></ItemGroup>
 </Project>

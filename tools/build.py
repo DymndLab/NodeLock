@@ -10,13 +10,13 @@ parser.add_argument('--game-dir', default='G:/Program Files/Ahwoo/Games/Kitten S
 parser.add_argument('--loader-dir', default=str(root.parent/'.tools/starmap-0.5.4/release'))
 args = parser.parse_args()
 game, loader = Path(args.game_dir).resolve(), Path(args.loader_dir).resolve()
-artifacts = root/'artifacts/0.1.1'
+artifacts = root/'artifacts/0.1.4'
 artifacts.mkdir(parents=True, exist_ok=True)
 props = [f'-p:GameDir={game}', f'-p:LoaderDir={loader}']
 assembly = root/'src/NodeLock.Ksa/bin/Release/net10.0/NodeLock.Ksa.dll'
 commands = [
     ['dotnet', 'build', str(root/'src/NodeLock.Ksa'), '-c', 'Release', *props],
-    ['dotnet', 'run', '--project', str(root/'tools/Probe'), *props, '--', str(game), str(assembly), str(loader)],
+    ['dotnet', 'run', '--project', str(root/'tools/Probe'), '-c', 'Release', *props, '--', str(game), str(assembly), str(loader)],
 ]
 for i, command in enumerate(commands):
     result = subprocess.run(command, cwd=root, capture_output=True, text=True)

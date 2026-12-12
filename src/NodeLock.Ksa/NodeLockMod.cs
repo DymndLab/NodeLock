@@ -14,8 +14,8 @@ namespace NodeLock.Ksa;
 [StarMapMod]
 public sealed partial class NodeLockMod
 {
-    public const string Owner = "nodelock.hover.5949";
-    public const string Version = "0.1.1";
+    public const string Owner = "nodelock.hover.6067";
+    public const string Version = "0.1.4";
     private Harmony? harmony;
     private static bool enabled;
     private static VehicleEditor? editor;
@@ -47,7 +47,7 @@ public sealed partial class NodeLockMod
         try
         {
             var hash = Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(typeof(VehicleEditor).Assembly.Location)));
-            if(hash != "FA741419E287FB7F673FBA3212BE622B5FC27DB91FA4A6632828FB9DA7B15C7E") throw new NotSupportedException("Requires inspected KSA 5949");
+            if(hash != "1580B79945F28ABDCDBFAACA8124C3CC605CEF62E7CE9F36E98CBD6FA621568B") throw new NotSupportedException("Requires inspected KSA 6067");
             if (Looking?.PropertyType != typeof(bool)) throw new MissingMemberException("IsFreeCameraLooking");
             var ring = AccessTools.Method(typeof(VehicleEditor), "DrawConnectorRing");
             if (ring == null || ring.GetParameters().Length != 6 || ring.GetParameters()[4].ParameterType != typeof(double4)) throw new MissingMethodException("DrawConnectorRing signature");
@@ -61,9 +61,17 @@ public sealed partial class NodeLockMod
     }
 
     [StarMapUnload]
-    public void Unload() { enabled=false; ResetLock(); Clear(); ringVertices=null; harmony?.UnpatchAll(Owner); harmony=null; }
+    public void Unload() { enabled=false; ResetLock(); ownedTab=false; suppressTab=false; Clear(); ringVertices=null; harmony?.UnpatchAll(Owner); harmony=null; }
     private static void Clear() { editor=null; carried=null; hover=null; outline=[]; ids.Clear(); visible.Clear(); candidates.Clear(); subtree.Clear(); nextId=0; }
     private static bool Ordinary(Part.Connector c) => (c.Flags & (Part.Connector.Flag.ToSurface | Part.Connector.Flag.FromSurface | Part.Connector.Flag.Edge)) == 0 && c.Connection == null;
+
+    // EgoToScreen returns display pixels, even when the render target is smaller.
+    private static bool InsideViewport(IViewport viewport, float2 point)
+    {
+        var local = point - viewport.Position;
+        var size = viewport.GetCamera().ScreenSize;
+        return local.X >= 0 && local.Y >= 0 && local.X < size.X && local.Y < size.Y;
+    }
 
     private static void Update(VehicleEditor current, IViewport viewport)
     {
@@ -72,11 +80,10 @@ public sealed partial class NodeLockMod
         long? previous=hover != null && ids.TryGetValue(hover,out var old) ? old : null;
         hover=null; outline=[]; visible.Clear(); candidates.Clear(); subtree.Clear();
         if(root == null || !root.Grabbed || root.Tree == null || root.Tree.IsDisposed) {ResetLock();return;}
-        if(current.IsUserTyping || ImGui.GetIO().WantCaptureMouse || ImGui.GetIO().WantCaptureKeyboard || KSA.Program.ConsoleWindow.IsOpen || GameSettings.Show || Popup.AnyOpen || (bool)Looking.GetValue(null)!) return;
+        if(UiBlocked(current) || ImGui.GetIO().WantCaptureMouse || (bool)Looking.GetValue(null)!) return;
         if (!ReferenceEquals(viewport,KSA.Program.InputViewport)) return;
         var cursor=ImGui.GetMousePos();
-        bool Inside(float2 p) => p.X>=viewport.Position.X && p.Y>=viewport.Position.Y && p.X<viewport.Position.X+viewport.Size.X && p.Y<viewport.Position.Y+viewport.Size.Y;
-        if(!Inside(cursor)) return;
+        if(!InsideViewport(viewport, cursor)) return;
         var iterator=new PartTreeChildrenIterator(root);
         subtree.Add(root);
         Part? child;
@@ -95,7 +102,7 @@ public sealed partial class NodeLockMod
                 double depth=double3.Dot(ego,camera.GetForwardEcl());
                 if(!double.IsFinite(depth) || depth<=0) continue;
                 var screen=viewport.Position+camera.EgoToScreen(ego);
-                if(!float.IsFinite(screen.X)||!float.IsFinite(screen.Y)||!Inside(screen)) continue;
+                if(!InsideViewport(viewport, screen)) continue;
                 if(!ids.TryGetValue(connector,out var id)) ids.Add(connector,id=++nextId);
                 visible[id]=connector;
                 candidates.Add(new(id,(screen-cursor).Length(),depth));
@@ -153,16 +160,17 @@ public sealed partial class NodeLockMod
         {
             if(!enabled || !ReferenceEquals(editor,__instance))return;
             var draw=ImGui.GetForegroundDrawList();
+            var screenSize=inViewport.GetCamera().ScreenSize;
             var condition=recovery ? "Lock cleared - Tab to resume placement." : (lockedRoot!=null&&sideUnavailable ? placementProblem : "");
             if(condition!=faultCondition){faultCondition=condition;FlashError(condition);}
             if(Environment.TickCount64<flashUntil && !string.IsNullOrEmpty(flashText))
             {
                 var size=ImGui.CalcTextSize(flashText);
-                var center=inViewport.Position+new float2(inViewport.Size.X*.5f,inViewport.Size.Y*.5f);
+                var center=inViewport.Position+screenSize*.5f;
                 draw.AddText(center-size*.5f,0xff30dcff,flashText);
             }
             if(previewBuilt)presented=true;
-            draw.PushClipRect(inViewport.Position,inViewport.Position+new float2(inViewport.Size.X,inViewport.Size.Y),true);
+            draw.PushClipRect(inViewport.Position,inViewport.Position+screenSize,true);
             if(hover!=null)
             {
                 draw.AddCircle(marker,5*ImGuiHelper.InterfaceScale,0xff30dcff);

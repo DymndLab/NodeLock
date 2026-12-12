@@ -52,13 +52,13 @@ public sealed partial class NodeLockMod
         if(AccessTools.Method(typeof(VehicleEditor),"ResolveSnapTarget").ReturnType!=TargetType || Preview.FieldType!=TargetType || Seat.GetParameters()[0].ParameterType!=InputType.MakeByRefType())throw new MissingMemberException("Native seat/target signature changed");
     }
     private static void Dirty(){previewBuilt=false;presented=false;mouseArmed=false;}
-    private static void ResetLock(){faultCondition="";flashText="";flashUntil=0;copyGhosts.Clear();localGhosts.Clear();mirrorParents.Clear();copyCount=0;placementProblem="";sideUnavailable=false;lockedRoot=null;source=null;destination=null;recovery=false;guarded=false;ownedTab=false;suppressTab=false;authorizedCommit=false;notice="";lastBuilt=null;Dirty();}
+    private static void ResetLock(){faultCondition="";flashText="";flashUntil=0;copyGhosts.Clear();localGhosts.Clear();mirrorParents.Clear();copyCount=0;placementProblem="";sideUnavailable=false;lockedRoot=null;source=null;destination=null;recovery=false;guarded=false;authorizedCommit=false;notice="";lastBuilt=null;Dirty();}
     private static void InvalidateLock()
     {
         lockedRoot=null;source=null;destination=null;recovery=guarded=true;notice="";Dirty();
         if(editor!=null)ClearPreview.Invoke(editor,null);
     }
-    private static bool UiBlocked(VehicleEditor e)=>e.IsUserTyping||ImGui.GetIO().WantTextInput||KSA.Program.ConsoleWindow.IsOpen||GameSettings.Show||Popup.AnyOpen||ImGui.GetIO().WantCaptureKeyboard;
+    private static bool UiBlocked(VehicleEditor e)=>e.IsUserTyping||KSA.Kfs.KfsTextBoxWidget.IsTyping||ImGui.GetIO().WantTextInput||KSA.Program.ConsoleWindow.IsOpen||GameSettings.Show||Popup.AnyOpen||ImGui.GetIO().WantCaptureKeyboard;
     private static string? UnsupportedReason(VehicleEditor e,Part root)
     {
         if(root.Tree==null||root.Tree.IsDisposed)return "NodeLock: carried part is not ready; pick it up again.";
@@ -175,7 +175,7 @@ public sealed partial class NodeLockMod
         foreach(var binding in Enum.GetValues<InputAction>())
             if(binding.ToString().StartsWith("Editor",StringComparison.Ordinal)&&Input.Matches(in check,binding)){notice="Tab is assigned to an editor action; NodeLock yields to that binding.";return false;}
         var viewport=KSA.Program.InputViewport;var cursor=ImGui.GetMousePos();
-        if(cursor.X<viewport.Position.X||cursor.Y<viewport.Position.Y||cursor.X>=viewport.Position.X+viewport.Size.X||cursor.Y>=viewport.Position.Y+viewport.Size.Y)return false;
+        if(!InsideViewport(viewport, cursor))return false;
         ownedTab=true;notice="";
         if(lockedRoot!=null||recovery){lockedRoot=null;source=null;destination=null;recovery=false;sideUnavailable=false;guarded=true;Dirty();ClearPreview.Invoke(e,null);return true;}
         Update(e,viewport);
@@ -237,36 +237,72 @@ public sealed partial class NodeLockMod
     [HarmonyPatch(typeof(VehicleEditor),nameof(VehicleEditor.OnKey))]
     private static class EditorKey
     {
-        static bool Prefix(GlfwKeyEvent keyEvent,ref bool __result,out (Part? Root,doubleQuat Before,int Steps) __state)
+        private readonly record struct RotationPress(Part? Root, doubleQuat Before, InputAction Action, int Steps);
+
+        private static InputAction? MatchRotation(in GlfwKeyEvent keyEvent)
+        {
+            foreach (var rotation in RotationActions)
+                if (Input.MatchPressed(in keyEvent, rotation)) return rotation;
+            return null;
+        }
+
+        static bool Prefix(GlfwKeyEvent keyEvent,ref bool __result,out RotationPress __state)
         {
             __state=default;
             if(lockedRoot==null&&!recovery)return true;
             var (window,action,key,mods)=keyEvent;
             if(action!=GlfwKeyAction.Press)return true;
+            // An owned Tab never reaches the editor. Leave every forwarded Tab native.
+            if(key==GlfwKey.Tab)return true;
             if(key==GlfwKey.Escape){InvalidateLock();return true;}
             var fineEvent=new GlfwKeyEvent(window,action,key,mods&~GlfwModifier.Shift);
-            if(lockedRoot!=null && RotationActions.Any(a=>Input.MatchPressed(in fineEvent,a)))
-                __state=(lockedRoot,lockedRoot.GrabbedUserRotation,(mods&GlfwModifier.Shift)!=0 ? 72 : 4);
-            if(RotationActions.Any(a=>Input.MatchPressed(in fineEvent,a)) || Input.MatchPressed(in keyEvent,InputAction.EditorNextSymmetryMode) || Input.MatchPressed(in keyEvent,InputAction.EditorPrevSymmetryMode) || Input.MatchPressed(in keyEvent,InputAction.EditorToggleSymmetryInheritance)){notice="";Dirty();return true;}
+            var rotation = MatchRotation(in keyEvent);
+            int steps = 4;
+            if (rotation == null && (mods & GlfwModifier.Shift) != 0)
+            {
+                rotation = MatchRotation(in fineEvent);
+                steps = 72;
+            }
+            if (lockedRoot != null && rotation.HasValue)
+                __state = new(lockedRoot, lockedRoot.GrabbedUserRotation, rotation.Value, steps);
+            if(rotation.HasValue || Input.MatchPressed(in keyEvent,InputAction.EditorNextSymmetryMode) || Input.MatchPressed(in keyEvent,InputAction.EditorPrevSymmetryMode) || Input.MatchPressed(in keyEvent,InputAction.EditorToggleSymmetryInheritance)){notice="";Dirty();return true;}
             // Other tool/history/part changes still require an explicit unlock.
             if(Enum.GetValues<InputAction>().Any(a=>a.ToString().StartsWith("Editor",StringComparison.Ordinal)&&a!=InputAction.EditorCameraFocus&&Input.Matches(in fineEvent,a)) || ((int)mods&2)!=0)
             {notice="Tab to unlock before changing parts or tools.";__result=true;return false;}
             return true;
         }
-        static void Postfix((Part? Root,doubleQuat Before,int Steps) __state)
+        static void Postfix(RotationPress __state)
         {
             if(__state.Root==null||!ReferenceEquals(__state.Root,lockedRoot)||destination==null||source==null)return;
             try
             {
                 var root=__state.Root;var targetNode=destination;var requested=root.GrabbedUserRotation;
                 var facing=-double3.UnitX.Transform(destination.Asmb2VehicleAsmb);
+                if (requested.Equals(__state.Before)) return;
+                if (__state.Action is InputAction.EditorRollPartLeft or InputAction.EditorRollPartRight)
+                {
+                    // The seated pose is expressed in vehicle space. Roll around the
+                    // locked socket there, even if KSA's pre-snap part frame differs.
+                    int direction = __state.Action == InputAction.EditorRollPartLeft ? -1 : 1;
+                    var twist = doubleQuat.CreateFromAxisAngle(facing, direction * Math.Tau / __state.Steps);
+                    root.GrabbedUserRotation = (twist * __state.Before).NormalizeOrIdentity();
+                    return;
+                }
+                // Pitch and yaw use the carried part's axes in its seated pose.
+                var frame = doubleQuat.Inverse(userRotationAtLock) * orientationAtLock;
+                var pitch = __state.Action is InputAction.EditorPartPitchDown or InputAction.EditorPartPitchUp;
+                int sign = __state.Action is InputAction.EditorPartPitchDown or InputAction.EditorYawPartLeft ? -1 : 1;
+                var step = doubleQuat.CreateFromAxisAngle(pitch ? double3.UnitY : double3.UnitZ, sign * Math.Tau / __state.Steps);
+                requested = (__state.Before * frame * step * doubleQuat.Inverse(frame)).NormalizeOrIdentity();
                 bool Usable(doubleQuat user,bool exact)
                 {
                     var rotation=(user*doubleQuat.Inverse(userRotationAtLock)*orientationAtLock).NormalizeOrIdentity();
-                    return root.Connectors.Any(c=>Ordinary(c)&&c.CanConnect(targetNode)&&double3.Dot(double3.UnitX.Transform(c.Asmb2ParentAsmb).Transform(rotation),facing)>=(exact ? .9999 : SourcePicker.MinimumAlignment));
+                    var match = root.Connectors.FirstOrDefault(c=>Ordinary(c)&&c.CanConnect(targetNode)&&double3.Dot(double3.UnitX.Transform(c.Asmb2ParentAsmb).Transform(rotation),facing)>=(exact ? 1 - 1e-8 : SourcePicker.MinimumAlignment));
+                    if (exact && match != null) source = match;
+                    return match != null;
                 }
-                if(Usable(requested,false))return;
-                var next=NextUsableRotation(__state.Before,requested,__state.Steps,q=>Usable(q,true));
+                var next = Usable(requested, __state.Steps == 4) ? requested :
+                    NextUsableRotation(__state.Before,requested,__state.Steps,q=>Usable(q,true));
                 root.GrabbedUserRotation=next ?? __state.Before;
                 if(!next.HasValue)notice="No other usable side in that direction; kept previous orientation.";
                 Dirty();

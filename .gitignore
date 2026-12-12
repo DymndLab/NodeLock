@@ -2,4 +2,16 @@
 **/obj/
 **/__pycache__/
 artifacts/
-release/
+/release/*
+!/release/0.1.2/
+/release/0.1.2/*
+!/release/0.1.2/NodeLock-0.1.2.zip
+!/release/0.1.2/SHA256SUMS.txt
+!/release/0.1.3/
+/release/0.1.3/*
+!/release/0.1.3/NodeLock-0.1.3.zip
+!/release/0.1.3/SHA256SUMS.txt
+!/release/0.1.4/
+/release/0.1.4/*
+!/release/0.1.4/NodeLock-0.1.4.zip
+!/release/0.1.4/SHA256SUMS.txt
