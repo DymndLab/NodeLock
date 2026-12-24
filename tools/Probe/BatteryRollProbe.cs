@@ -79,7 +79,7 @@ internal static class BatteryRollProbe
             foreach (var (key, fine) in new[] { (GlfwKey.Q,false), (GlfwKey.E,true), (GlfwKey.Q,true), (GlfwKey.E,false) })
             {
                 var press = new GlfwKeyEvent(window, GlfwKeyAction.Press, key, fine ? GlfwModifier.Shift : 0);
-                if (!editor.OnKey(press)) throw new Exception($"6067 editor did not handle {key}");
+                if (!editor.OnKey(press)) throw new Exception($"Native editor did not handle {key}");
                 var target = makeTarget.Invoke(null, [editor])!;
                 var pose = target.GetType().GetProperty("Seat")!.GetValue(target);
                 var rotation = (doubleQuat)poseRotation.GetValue(pose)!;

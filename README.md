@@ -15,9 +15,9 @@ Yellow marks the destination node; cyan marks the carried part's connector. If a
 
 ## Installation
 
-[Download NodeLock 0.1.4 for KSA 6067](release/0.1.4/NodeLock-0.1.4.zip) · [Download 0.1.1 for KSA 5949](release/0.1.1/NodeLock-0.1.1.zip) · [Published releases](https://github.com/DymndLab/NodeLock/releases)
+[Download NodeLock 0.1.5 for KSA 6121](release/0.1.5/NodeLock-0.1.5.zip) · [0.1.4 for KSA 6067](release/0.1.4/NodeLock-0.1.4.zip) · [0.1.1 for KSA 5949](release/0.1.1/NodeLock-0.1.1.zip) · [Published releases](https://github.com/DymndLab/NodeLock/releases)
 
-NodeLock 0.1.4 targets **KSA 2026.12.7.6067** and **StarMap 0.5.4+**. Windows headless tests passed with StarMap 0.5.4. Tab locking, tank rotation and placement were demonstrated in the Windows editor. Live symmetry inheritance and save/reload checks remain pending. Linux and macOS are unverified.
+NodeLock 0.1.5 targets **KSA 2026.12.16.6121** and **StarMap 0.5.4+**. Choose the download that matches your game build. NodeLock disables its editor hooks if the game DLL differs from the inspected version. Windows headless checks and an in-game editor smoke test passed with StarMap 0.5.4. Symmetry inheritance and save/reload remain unconfirmed. Linux and macOS are unverified.
 
 Close KSA, extract the `NodeLock` folder into your active profile's `mods` folder, enable it in the mod manifest/manager, and launch with StarMap. In Borea, use the selected instance's mods folder. Load NodeLock after Core and after PurrlineTessera if installed. Disable the former standalone battery and tank bay patches before enabling the bundle.
 

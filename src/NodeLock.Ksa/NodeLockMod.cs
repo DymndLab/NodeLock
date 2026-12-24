@@ -14,8 +14,8 @@ namespace NodeLock.Ksa;
 [StarMapMod]
 public sealed partial class NodeLockMod
 {
-    public const string Owner = "nodelock.hover.6067";
-    public const string Version = "0.1.4";
+    public const string Owner = "nodelock.hover.6121";
+    public const string Version = "0.1.5";
     private Harmony? harmony;
     private static bool enabled;
     private static VehicleEditor? editor;
@@ -47,7 +47,7 @@ public sealed partial class NodeLockMod
         try
         {
             var hash = Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(typeof(VehicleEditor).Assembly.Location)));
-            if(hash != "1580B79945F28ABDCDBFAACA8124C3CC605CEF62E7CE9F36E98CBD6FA621568B") throw new NotSupportedException("Requires inspected KSA 6067");
+            if(hash != "66C4BF2F5B3CF269A9082D8B8F33150570179A27F31B8B7E7C1A4CAF25EEF238") throw new NotSupportedException("Requires inspected KSA 6121");
             if (Looking?.PropertyType != typeof(bool)) throw new MissingMemberException("IsFreeCameraLooking");
             var ring = AccessTools.Method(typeof(VehicleEditor), "DrawConnectorRing");
             if (ring == null || ring.GetParameters().Length != 6 || ring.GetParameters()[4].ParameterType != typeof(double4)) throw new MissingMethodException("DrawConnectorRing signature");
